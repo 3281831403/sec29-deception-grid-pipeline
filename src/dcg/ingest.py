@@ -5,8 +5,9 @@ heartbeat tick, the ten hex digit mark, how many seconds the visitor
 stayed, and what the pod claims happened.
 
 A line is taken whole or refused under the first rule it broke; a refused line
-never reaches the table.  Each line costs one unit, each admitted reading two
-more.
+never reaches the table.  A pod's state comes from whether its mark is the
+honest digest, never from what it claims.  Each line costs one unit, each
+admitted reading two more.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ def read(lines, tally=None):
         refused[code] = refused.get(code, 0) + 1
 
     for line in lines:
-        tally.charge(2)
+        tally.charge(1)
         parts = line.strip().split("|")
         if len(parts) != 6:
             refuse("bad_shape")
@@ -46,6 +47,9 @@ def read(lines, tally=None):
         cell, decoy, beat_text, mark, soak_text, claim = parts
         if not _CELL.match(cell):
             refuse("bad_cell")
+            continue
+        if not _DECOY.match(decoy):
+            refuse("bad_decoy")
             continue
         if not _DEC.match(beat_text):
             refuse("bad_beat")
@@ -67,8 +71,7 @@ def read(lines, tally=None):
         if claim not in CLAIMS:
             refuse("bad_claim")
             continue
-        state = claim
-        tally.charge(3)
+        tally.charge(2)
         records.append(
             {
                 "id": len(records),
@@ -78,7 +81,7 @@ def read(lines, tally=None):
                 "mark": mark,
                 "soak": soak,
                 "claim": claim,
-                "state": state,
+                "state": "silent" if mark == honest(cell, decoy, beat) else "tripped",
             }
         )
     return records, refused
